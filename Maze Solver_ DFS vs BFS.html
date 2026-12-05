@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maze Solver: DFS vs BFS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{--bg:#f3f6fa;--ink:#14213d;--mute:#5b6784;--line:#c9d3e6;--card:#fff;--wall:#14213d;--road:#fff;--vis:#bcd4ff;--dfs:#2d6cdf;--bfs:#e4572e;--path:#f2a900;--start:#1f9d55;--end:#c2185b;--code:#101a30;--codeink:#dbe6ff;
+--grid:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1424;--ink:#e8eefc;--mute:#9aa8c7;--line:#243251;--card:#141d33;--wall:#e8eefc;--road:#0d1424;--vis:#27407a;--dfs:#6aa0ff;--bfs:#ff8a65;--code:#080d19}}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);background-image:var(--grid);background-size:28px 28px;color:var(--ink);font:400 16px/1.6 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:clamp(34px,7vw,64px);line-height:1.02;margin:6px 0 10px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:26px;margin:0 0 8px;font-weight:800}
+p{max-width:68ch;margin:0 0 12px}
+.mute{color:var(--mute)}
+section{margin-top:56px}
+.tag{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--mute)}
+.panel{background:var(--card);border:1.5px solid var(--ink);border-radius:6px;padding:16px}
+.demo{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:20px}
+@media(max-width:820px){.demo{grid-template-columns:1fr}}
+#board{display:grid;gap:2px;width:100%;max-width:560px;aspect-ratio:1;margin:auto;touch-action:none;user-select:none}
+.c{background:var(--road);border:1px solid var(--line);border-radius:2px;position:relative;transition:background .12s}
+.c.w{background:var(--wall);border-color:var(--wall)}
+.c.v{background:var(--vis)}
+.c.p{background:var(--path);border-color:var(--path)}
+.c.s::after,.c.e::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;font:600 clamp(9px,2vw,14px) "JetBrains Mono",monospace;color:#fff;border-radius:2px}
+.c.s::after{background:var(--start)}.c.e::after{background:var(--end)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{font:600 14px "Bricolage Grotesque",sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--ink);border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover{background:var(--vis)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--path);outline-offset:2px}
+button.go{color:#fff;border-color:transparent}
+#bDfs{background:var(--dfs)}#bBfs{background:var(--bfs)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label{font-size:14px;display:block;margin:6px 0 2px}
+input[type=range]{width:100%}
+.stat{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:6px 0;font-family:"JetBrains Mono",monospace;font-size:14px}
+#msg{margin-top:10px;min-height:48px;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border:1px solid var(--ink);margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:460px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:16px}
+.cols .panel h3{margin:0 0 6px;font-size:19px}
+.tabs{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}
+pre{margin:10px 0 0;background:var(--code);color:var(--codeink);padding:16px;border-radius:6px;overflow-x:auto;font:400 13px/1.55 "JetBrains Mono",monospace;max-height:520px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+footer{margin-top:60px;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){.c{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<p class="tag">Algorithms Lab project, written in C</p>
+<h1>Maze Solver</h1>
+<p>One maze, two ways to search it. <b>DFS</b> dives down one corridor until it hits a dead end. <b>BFS</b> spreads out level by level and always finds a shortest path. Draw walls below and watch both run.</p>
+
+<section style="margin-top:28px" aria-label="Live demo">
+<div class="demo">
+  <div class="panel">
+    <div id="board" role="grid" aria-label="Maze grid. Click cells to toggle walls."></div>
+    <div class="legend">
+      <span><i style="background:var(--start)"></i>Start</span><span><i style="background:var(--end)"></i>End</span>
+      <span><i style="background:var(--wall)"></i>Wall</span><span><i style="background:var(--vis)"></i>Explored</span><span><i style="background:var(--path)"></i>Path</span>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="row">
+      <button id="bDfs" class="go">Run DFS</button>
+      <button id="bBfs" class="go">Run BFS</button>
+    </div>
+    <div class="row">
+      <button id="bRand">Random maze</button>
+      <button id="bClear">Clear paths</button>
+    </div>
+    <div class="row" role="group" aria-label="Movement directions">
+      <button id="d4" aria-pressed="true">4 directions</button>
+      <button id="d8" aria-pressed="false">8 directions</button>
+    </div>
+    <label for="spd">Speed</label>
+    <input id="spd" type="range" min="1" max="60" value="30">
+    <div style="margin-top:12px">
+      <div class="stat"><span>Algorithm</span><b id="sAlg">-</b></div>
+      <div class="stat"><span>Cells explored</span><b id="sExp">0</b></div>
+      <div class="stat"><span>Path cells</span><b id="sPath">0</b></div>
+      <div class="stat"><span>Total moves</span><b id="sMov">0</b></div>
+    </div>
+    <div id="msg" class="mute" aria-live="polite">Click or drag on the grid to add or remove walls. Drag the green S or red E to move them.</div>
+  </div>
+</div>
+</section>
+
+<section>
+<h2>Last run of each algorithm</h2>
+<p class="mute">Run both on the same maze and compare. Moves for DFS are often longer, because DFS takes the first route it finds.</p>
+<div class="panel scroll"><table>
+<thead><tr><th>Algorithm</th><th>Found</th><th>Explored</th><th>Moves</th></tr></thead>
+<tbody><tr><td>DFS</td><td id="tDf">-</td><td id="tDe">-</td><td id="tDm">-</td></tr>
+<tr><td>BFS</td><td id="tBf">-</td><td id="tBe">-</td><td id="tBm">-</td></tr></tbody></table></div>
+</section>
+
+<section>
+<h2>How each one works</h2>
+<div class="cols">
+<div class="panel"><h3 style="color:var(--dfs)">DFS: Depth First Search</h3>
+<p>Uses recursion, so the call stack remembers where to backtrack. It marks a cell visited, tries each direction, and removes the cell from the path if every direction fails.</p>
+<p class="mute">Time O(n²) · Space O(n²) for the stack · Shortest path: not guaranteed</p></div>
+<div class="panel"><h3 style="color:var(--bfs)">BFS: Breadth First Search</h3>
+<p>Uses a queue. It visits all cells one step away, then two steps away, and so on. Each cell remembers its parent, so the path is rebuilt from the end back to the start.</p>
+<p class="mute">Time O(n²) · Space O(n²) for the queue · Shortest path: guaranteed (unweighted)</p></div>
+</div>
+</section>
+
+<section>
+<h2>The C code</h2>
+<p>Standard C with variable length arrays. The maze size <code>n</code> comes from the user, so there is no fixed MAX size.</p>
+<div class="tabs" role="tablist" id="tabs">
+<button role="tab" data-k="dfs" aria-pressed="true">dfs()</button>
+<button role="tab" data-k="bfs" aria-pressed="false">bfs()</button>
+<button role="tab" data-k="print" aria-pressed="false">printMaze()</button>
+<button role="tab" data-k="run" aria-pressed="false">Compile and run</button>
+</div>
+<pre id="code" tabindex="0"></pre>
+</section>
+
+<section>
+<h2>Concepts used</h2>
+<div class="cols">
+<div class="panel"><h3>Programming</h3><p>Loops, conditions, functions, 2D arrays, input checking with <code>scanf</code>.</p></div>
+<div class="panel"><h3>Data structures</h3><p>Stack (recursion call stack for DFS) and queue (arrays with front and rear for BFS).</p></div>
+<div class="panel"><h3>Algorithms</h3><p>Depth First Search, Breadth First Search, backtracking, path reconstruction with parent arrays.</p></div>
+</div>
+<footer>The live demo above is a JavaScript port of the same logic as the C program.</footer>
+</section>
+</main>
+
+<script>
+const N=15;
+let dirs4=[[0,1],[1,0],[-1,0],[0,-1]];
+let dirs8=dirs4.concat([[1,1],[1,-1],[-1,1],[-1,-1]]);
+let use8=false, grid=[], S=[1,1], E=[N-2,N-2], timer=null, busy=false;
+const board=document.getElementById('board');
+board.style.gridTemplateColumns='repeat('+N+',1fr)';
+const cells=[];
+for(let r=0;r<N;r++){grid.push(Array(N).fill(0));for(let c=0;c<N;c++){const d=document.createElement('div');d.className='c';d.dataset.r=r;d.dataset.c=c;board.appendChild(d);cells.push(d);}}
+const $=id=>document.getElementById(id);
+const at=(r,c)=>cells[r*N+c];
+function render(){
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const el=at(r,c);el.className='c'+(grid[r][c]?' w':'');el.removeAttribute('data-l');
+  }
+  at(S[0],S[1]).classList.add('s');at(S[0],S[1]).dataset.l='S';
+  at(E[0],E[1]).classList.add('e');at(E[0],E[1]).dataset.l='E';
+}
+function preset(){
+  grid=grid.map(r=>r.fill(0));
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)grid[r][c]=rnd()<0.27?1:0;
+  grid[S[0]][S[1]]=0;grid[E[0]][E[1]]=0;
+}
+function randomMaze(){
+  stop();
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)grid[r][c]=Math.random()<0.27?1:0;
+  grid[S[0]][S[1]]=0;grid[E[0]][E[1]]=0;render();reset();
+}
+function reset(){stats('-',0,0,0);$('msg').textContent='Click or drag on the grid to add or remove walls. Drag the green S or red E to move them.'}
+function stats(a,e,p,m){$('sAlg').textContent=a;$('sExp').textContent=e;$('sPath').textContent=p;$('sMov').textContent=m}
+function stop(){clearInterval(timer);timer=null;busy=false}
+function clearPaths(){stop();render()}
+
+/* Same logic as the C program, but records events so we can animate them */
+function runDFS(){
+  const D=use8?dirs8:dirs4, vis=grid.map(r=>r.map(()=>0)), path=grid.map(r=>r.map(()=>0)), ev=[];
+  function dfs(r,c){
+    if(r<0||r>=N||c<0||c>=N)return 0;
+    if(grid[r][c]===1||vis[r][c])return 0;
+    vis[r][c]=1;path[r][c]=1;ev.push(['v',r,c]);
+    if(r===E[0]&&c===E[1])return 1;
+    for(const [a,b] of D){if(dfs(r+a,c+b))return 1;}
+    path[r][c]=0;return 0;
+  }
+  const ok=dfs(S[0],S[1]);
+  return {ok,ev,path};
+}
+function runBFS(){
+  const D=use8?dirs8:dirs4, vis=grid.map(r=>r.map(()=>0)), par=grid.map(r=>r.map(()=>null)), path=grid.map(r=>r.map(()=>0)), ev=[];
+  const q=[S];vis[S[0]][S[1]]=1;let ok=0;
+  while(q.length){
+    const [r,c]=q.shift();ev.push(['v',r,c]);
+    if(r===E[0]&&c===E[1]){
+      let x=[r,c];
+      while(x){path[x[0]][x[1]]=1;x=par[x[0]][x[1]];}
+      ok=1;break;
+    }
+    for(const [a,b] of D){
+      const nr=r+a,nc=c+b;
+      if(nr>=0&&nr<N&&nc>=0&&nc<N&&grid[nr][nc]===0&&!vis[nr][nc]){vis[nr][nc]=1;par[nr][nc]=[r,c];q.push([nr,nc]);}
+    }
+  }
+  return {ok,ev,path};
+}
+function start(kind){
+  if(busy)stop();
+  render();busy=true;
+  const res=kind==='DFS'?runDFS():runBFS();
+  let i=0,shown=0;
+  $('msg').textContent=kind+' is searching...';
+  const per=()=>Math.max(1,Math.round(+$('spd').value/6));
+  timer=setInterval(()=>{
+    for(let k=0;k<per()&&i<res.ev.length;k++,i++){
+      const [,r,c]=res.ev[i];shown++;
+      const el=at(r,c);if(!el.classList.contains('s')&&!el.classList.contains('e'))el.classList.add('v');
+    }
+    stats(kind,shown,0,0);
+    if(i>=res.ev.length){
+      stop();finish(kind,res,shown);
+    }
+  },Math.max(8,200-(+$('spd').value)*3));
+}
+function finish(kind,res,shown){
+  const k=kind==='DFS'?'D':'B';
+  if(res.ok){
+    let pc=0;
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(res.path[r][c]){pc++;const el=at(r,c);el.classList.remove('v');el.classList.add('p');}
+    stats(kind,shown,pc,pc-1);
+    $('msg').textContent=kind==='DFS'?'Path found. DFS does not guarantee the shortest path.':'Path found. BFS gives the shortest path in an unweighted maze.';
+    $('t'+k+'f').textContent='Yes';$('t'+k+'e').textContent=shown;$('t'+k+'m').textContent=pc-1;
+  }else{
+    stats(kind,shown,0,0);
+    $('msg').textContent='No path found. Remove a few walls and try again.';
+    $('t'+k+'f').textContent='No';$('t'+k+'e').textContent=shown;$('t'+k+'m').textContent='-';
+  }
+}
+$('bDfs').onclick=()=>start('DFS');
+$('bBfs').onclick=()=>start('BFS');
+$('bRand').onclick=randomMaze;
+$('bClear').onclick=()=>{clearPaths();reset()};
+function setDirs(v){use8=v;$('d4').setAttribute('aria-pressed',!v);$('d8').setAttribute('aria-pressed',v);clearPaths()}
+$('d4').onclick=()=>setDirs(false);$('d8').onclick=()=>setDirs(true);
+
+/* painting walls and moving S/E */
+let drag=null,paint=null;
+function cellOf(e){const t=document.elementFromPoint(e.clientX,e.clientY);return t&&t.classList&&t.classList.contains('c')?[+t.dataset.r,+t.dataset.c]:null}
+board.addEventListener('pointerdown',e=>{
+  const p=cellOf(e);if(!p)return;
+  clearPaths();
+  if(p[0]===S[0]&&p[1]===S[1])drag='S';
+  else if(p[0]===E[0]&&p[1]===E[1])drag='E';
+  else{drag='wall';paint=grid[p[0]][p[1]]?0:1;grid[p[0]][p[1]]=paint;render()}
+  board.setPointerCapture(e.pointerId);
+});
+board.addEventListener('pointermove',e=>{
+  if(!drag)return;const p=cellOf(e);if(!p)return;
+  if(drag==='wall'){if(!(p[0]===S[0]&&p[1]===S[1])&&!(p[0]===E[0]&&p[1]===E[1])){grid[p[0]][p[1]]=paint;render()}}
+  else{
+    const other=drag==='S'?E:S;
+    if(p[0]===other[0]&&p[1]===other[1])return;
+    grid[p[0]][p[1]]=0;
+    if(drag==='S')S=p;else E=p;render();
+  }
+});
+board.addEventListener('pointerup',()=>{drag=null});
+
+/* code viewer: taken from maze_solver_course_beginner.c */
+const CODE={
+dfs:`int dfs(int n, int maze[n][n], int visited[n][n], int path[n][n],
+        int row, int col, int endRow, int endCol,
+        int directions, int dr[], int dc[])
+{
+    /* Outside the maze? */
+    if (row < 0 || row >= n || col < 0 || col >= n)
+        return 0;
+
+    /* Wall or already visited? */
+    if (maze[row][col] == 1 || visited[row][col] == 1)
+        return 0;
+
+    visited[row][col] = 1;
+    path[row][col] = 1;
+
+    /* Destination reached */
+    if (row == endRow && col == endCol)
+        return 1;
+
+    /* Try every movement direction */
+    for (int i = 0; i < directions; i++)
+    {
+        int newRow = row + dr[i];
+        int newCol = col + dc[i];
+
+        if (dfs(n, maze, visited, path, newRow, newCol,
+                endRow, endCol, directions, dr, dc))
+            return 1;
+    }
+
+    /* Backtrack: not part of a successful route */
+    path[row][col] = 0;
+    return 0;
+}`,
+bfs:`int bfs(int n, int maze[n][n], int path[n][n],
+        int startRow, int startCol, int endRow, int endCol,
+        int directions, int dr[], int dc[], int *explored)
+{
+    int visited[n][n], parentRow[n][n], parentCol[n][n];
+    int queueRow[n * n], queueCol[n * n];
+    int front = 0, rear = 0;
+
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            visited[i][j] = 0;
+
+    *explored = 0;
+
+    /* Add starting cell to the queue */
+    queueRow[rear] = startRow; queueCol[rear] = startCol; rear++;
+    visited[startRow][startCol] = 1;
+    parentRow[startRow][startCol] = -1;
+    parentCol[startRow][startCol] = -1;
+
+    while (front < rear)
+    {
+        int row = queueRow[front];
+        int col = queueCol[front];
+        front++;
+        (*explored)++;
+
+        /* Destination reached: rebuild the path */
+        if (row == endRow && col == endCol)
+        {
+            int r = endRow, c = endCol;
+            while (r != startRow || c != startCol)
+            {
+                path[r][c] = 1;
+                int pr = parentRow[r][c];
+                int pc = parentCol[r][c];
+                r = pr; c = pc;
+            }
+            path[startRow][startCol] = 1;
+            return 1;
+        }
+
+        for (int i = 0; i < directions; i++)
+        {
+            int newRow = row + dr[i];
+            int newCol = col + dc[i];
+
+            if (newRow >= 0 && newRow < n && newCol >= 0 && newCol < n &&
+                maze[newRow][newCol] == 0 && visited[newRow][newCol] == 0)
+            {
+                visited[newRow][newCol] = 1;
+                parentRow[newRow][newCol] = row;
+                parentCol[newRow][newCol] = col;
+                queueRow[rear] = newRow;
+                queueCol[rear] = newCol;
+                rear++;
+            }
+        }
+    }
+    return 0;
+}`,
+print:`/* S = Start, E = End, # = Wall, * = Path, 0 = Empty road */
+void printMaze(int n, int maze[n][n], int path[n][n],
+               int startRow, int startCol, int endRow, int endCol)
+{
+    printf("\\nSolved Maze:\\n\\n");
+
+    for (int i = 0; i < n; i++)
+    {
+        for (int j = 0; j < n; j++)
+        {
+            if (i == startRow && j == startCol)      printf("S ");
+            else if (i == endRow && j == endCol)     printf("E ");
+            else if (maze[i][j] == 1)                printf("# ");
+            else if (path[i][j] == 1)                printf("* ");
+            else                                     printf("0 ");
+        }
+        printf("\\n");
+    }
+}`,
+run:`# Compile (C99 or newer, needed for variable length arrays)
+gcc -std=c99 -Wall -o maze_solver maze_solver_course_beginner.c
+
+# Run
+./maze_solver            # Linux / macOS
+maze_solver.exe          # Windows
+
+# Inputs the program asks for:
+#   1. maze size n
+#   2. n x n cells (0 = road, 1 = wall)
+#   3. start row and column (1 to n)
+#   4. end row and column (1 to n)
+#   5. number of directions (1 to 8) and each (row-change column-change)
+#        Right: 0 1    Down: 1 0    Up: -1 0    Left: 0 -1
+#   6. algorithm: 1 = DFS, 2 = BFS`};
+const codeEl=$('code');
+function showCode(k){codeEl.textContent=CODE[k];document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showCode(b.dataset.k));
+
+preset();render();showCode('dfs');
+</script>
+</body>
+</html>
